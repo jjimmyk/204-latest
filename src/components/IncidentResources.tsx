@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { toast } from 'sonner';
 import { Trash2, Pencil, Map, ChevronDown, ChevronRight, Search, X, Filter, FileText } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -973,10 +974,12 @@ export function IncidentResources() {
   const [assigneeConfirmAction, setAssigneeConfirmAction] = useState<'completion' | 'inability'>('completion');
   const [assigneeConfirmResourceId, setAssigneeConfirmResourceId] = useState<string | null>(null);
   const [submittedResourceIds, setSubmittedResourceIds] = useState<Set<string>>(new Set());
+  const [assignedResourceIds, setAssignedResourceIds] = useState<Set<string>>(new Set());
   const [approveCompleteConfirmOpen, setApproveCompleteConfirmOpen] = useState(false);
   const [approveCompleteResourceId, setApproveCompleteResourceId] = useState<string | null>(null);
   const [reportIncompleteConfirmOpen, setReportIncompleteConfirmOpen] = useState(false);
   const [reportIncompleteResourceId, setReportIncompleteResourceId] = useState<string | null>(null);
+  const [reviewedResourceIds, setReviewedResourceIds] = useState<Set<string>>(new Set());
   const [selectedWorkAssignment, setSelectedWorkAssignment] = useState<{
     title: string;
     resource: string;
@@ -2236,6 +2239,16 @@ export function IncidentResources() {
     });
   };
 
+  const handleAssign = (resourceId: string, resourceName: string) => {
+    toast(`Leader of ${resourceName} assigned`);
+    setResources(prev => prev.map(r =>
+      r.id === resourceId ? { ...r, status: 'Assigned' } : r
+    ));
+    setTimeout(() => {
+      setAssignedResourceIds(prev => new Set(prev).add(resourceId));
+    }, 3000);
+  };
+
   const handleRequestStatusChange = (resourceId: string, requestId: string, newStatus: ResourceRequest['status']) => {
     setResources(resources.map(resource => {
       if (resource.id === resourceId) {
@@ -2736,6 +2749,7 @@ export function IncidentResources() {
 
           {/* Space for action buttons */}
           <div className="flex gap-2">
+            <div className="h-8 w-20"></div>
             <div className="h-8 w-8"></div>
             <div className="h-8 w-8"></div>
             <div className="h-8 w-8"></div>
@@ -3371,8 +3385,8 @@ export function IncidentResources() {
                       </div>
                       <div>
                         <div className="text-foreground" style={{ fontSize: 'var(--text-xs)' }}>Status</div>
-                        <div style={{ fontSize: 'var(--text-sm)', color: resource.status === 'Complete' ? '#22c55e' : resource.status === 'Incomplete' ? '#ef4444' : resource.status === 'Submitted Complete for Review' || resource.status === 'Submitted Incomplete for Review' ? '#eab308' : 'inherit' }}>
-                          {resource.status || 'Complete'}
+                        <div style={{ fontSize: 'var(--text-sm)', color: resource.status === 'Complete' ? '#22c55e' : resource.status === 'Incomplete' ? '#ef4444' : resource.status === 'Submitted Complete for Review' || resource.status === 'Submitted Incomplete for Review' ? '#eab308' : resource.status === 'Assigned' ? '#60a5fa' : 'inherit' }}>
+                          {resource.status || 'Draft'}
                         </div>
                       </div>
                     </div>
@@ -3380,6 +3394,18 @@ export function IncidentResources() {
 
                   {/* Action Buttons */}
                   <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                    {editingResourceId !== resource.id && !assignedResourceIds.has(resource.id) && !submittedResourceIds.has(resource.id) ? (
+                      <Button
+                        size="sm"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 w-20"
+                        style={{ borderRadius: 'var(--radius)', fontSize: 'var(--text-sm)' }}
+                        onClick={() => handleAssign(resource.id, resource.resource)}
+                      >
+                        Assign
+                      </Button>
+                    ) : (
+                      <div className="w-20 h-8" />
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"
@@ -3433,7 +3459,7 @@ export function IncidentResources() {
                     editingResourceId === resource.id ? (
                       /* Edit Mode for Resource Requests */
                       <div className="space-y-4">
-                        {submittedResourceIds.has(resource.id) ? (
+                        {submittedResourceIds.has(resource.id) && !reviewedResourceIds.has(resource.id) ? (
                           /* Reviewer Actions - shown after assignee submits */
                           <div className="space-y-3 p-4 border border-border rounded-md bg-card">
                             <div className="text-foreground" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
@@ -3470,7 +3496,7 @@ export function IncidentResources() {
                               </Button>
                             </div>
                           </div>
-                        ) : (
+                        ) : assignedResourceIds.has(resource.id) ? (
                           /* Assignee Actions */
                           <div className="space-y-3 p-4 border border-border rounded-md bg-card">
                             <div className="text-foreground" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
@@ -3506,23 +3532,8 @@ export function IncidentResources() {
                               </Button>
                             </div>
                           </div>
-                        )}
+                        ) : null}
 
-                        {/* Assignment Information */}
-                        <div className="space-y-1">
-                          <div className="text-foreground mb-2" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
-                            Log
-                          </div>
-                          <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                            Assigned by LCDR Michael Torres at 01/22/2026 1430 UTC
-                          </div>
-                          <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                            Submitted by LT Sarah Chen at 01/22/2026 1445 UTC
-                          </div>
-                          <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                            Approved Complete by CAPT Jennifer Thompson at 01/22/2026 1600 UTC
-                          </div>
-                        </div>
 
                         {/* ICS-204 Leadership Fields */}
                         <div className="grid grid-cols-3 gap-6">
@@ -4418,7 +4429,7 @@ export function IncidentResources() {
                     ) : (
                       /* View Mode for Resource Requests */
                       <div className="space-y-4">
-                        {submittedResourceIds.has(resource.id) ? (
+                        {submittedResourceIds.has(resource.id) && !reviewedResourceIds.has(resource.id) ? (
                           /* Reviewer Actions - shown after assignee submits */
                           <div className="space-y-3 p-4 border border-border rounded-md bg-card">
                             <div className="text-foreground" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
@@ -4455,7 +4466,7 @@ export function IncidentResources() {
                               </Button>
                             </div>
                           </div>
-                        ) : (
+                        ) : assignedResourceIds.has(resource.id) ? (
                           /* Assignee Actions */
                           <div className="space-y-3 p-4 border border-border rounded-md bg-card">
                             <div className="text-foreground" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
@@ -4491,23 +4502,8 @@ export function IncidentResources() {
                               </Button>
                             </div>
                           </div>
-                        )}
+                        ) : null}
 
-                        {/* Assignment Information */}
-                        <div className="space-y-1">
-                          <div className="text-foreground mb-2" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
-                            Log
-                          </div>
-                          <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                            Assigned by LCDR Michael Torres at 01/22/2026 1430 UTC
-                          </div>
-                          <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                            Submitted by LT Sarah Chen at 01/22/2026 1445 UTC
-                          </div>
-                          <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                            Approved Complete by CAPT Jennifer Thompson at 01/22/2026 1600 UTC
-                          </div>
-                        </div>
 
                         {/* ICS-204 Leadership Fields */}
                         <div className="grid grid-cols-3 gap-6">
@@ -5879,7 +5875,7 @@ export function IncidentResources() {
                       {editingResourceId === resource.id ? (
                         /* Edit Mode - Editable Fields */
                         <>
-                          {submittedResourceIds.has(resource.id) ? (
+                          {submittedResourceIds.has(resource.id) && !reviewedResourceIds.has(resource.id) ? (
                             /* Reviewer Actions - shown after assignee submits */
                             <div className="space-y-3 mb-4 p-4 border border-border rounded-md bg-card">
                               <div className="text-foreground" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
@@ -5916,7 +5912,7 @@ export function IncidentResources() {
                                 </Button>
                               </div>
                             </div>
-                          ) : (
+                          ) : assignedResourceIds.has(resource.id) ? (
                             /* Assignee Actions */
                             <div className="space-y-3 mb-4 p-4 border border-border rounded-md bg-card">
                               <div className="text-foreground" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
@@ -5952,23 +5948,8 @@ export function IncidentResources() {
                                 </Button>
                               </div>
                             </div>
-                          )}
+                          ) : null}
 
-                          {/* Assignment Information */}
-                          <div className="space-y-1 mb-4">
-                            <div className="text-foreground mb-2" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
-                              Log
-                            </div>
-                            <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                              Assigned by LCDR Michael Torres at 01/22/2026 1430 UTC
-                            </div>
-                            <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                              Submitted by LT Sarah Chen at 01/22/2026 1445 UTC
-                            </div>
-                            <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                              Approved Complete by CAPT Jennifer Thompson at 01/22/2026 1600 UTC
-                            </div>
-                          </div>
 
                           <div className="grid grid-cols-4 gap-6">
                           {/* Section Chief */}
@@ -6029,7 +6010,7 @@ export function IncidentResources() {
                       ) : (
                         /* View Mode - Display Only */
                         <>
-                          {submittedResourceIds.has(resource.id) ? (
+                          {submittedResourceIds.has(resource.id) && !reviewedResourceIds.has(resource.id) ? (
                             /* Reviewer Actions - shown after assignee submits */
                             <div className="space-y-3 mb-4 p-4 border border-border rounded-md bg-card">
                               <div className="text-foreground" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
@@ -6066,7 +6047,7 @@ export function IncidentResources() {
                                 </Button>
                               </div>
                             </div>
-                          ) : (
+                          ) : assignedResourceIds.has(resource.id) ? (
                             /* Assignee Actions */
                             <div className="space-y-3 mb-4 p-4 border border-border rounded-md bg-card">
                               <div className="text-foreground" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
@@ -6102,23 +6083,8 @@ export function IncidentResources() {
                                 </Button>
                               </div>
                             </div>
-                          )}
+                          ) : null}
 
-                          {/* Assignment Information */}
-                          <div className="space-y-1 mb-4">
-                            <div className="text-foreground mb-2" style={{ fontSize: 'var(--text-sm)', fontWeight: '600' }}>
-                              Log
-                            </div>
-                            <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                              Assigned by LCDR Michael Torres at 01/22/2026 1430 UTC
-                            </div>
-                            <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                              Submitted by LT Sarah Chen at 01/22/2026 1445 UTC
-                            </div>
-                            <div className="text-card-foreground" style={{ fontSize: 'var(--text-sm)' }}>
-                              Approved Complete by CAPT Jennifer Thompson at 01/22/2026 1600 UTC
-                            </div>
-                          </div>
 
                           <div className="grid grid-cols-4 gap-6">
                           {/* Section Chief */}
@@ -6274,7 +6240,7 @@ export function IncidentResources() {
                                   </Button>
                                 </PopoverTrigger>
                                 <PopoverContent 
-                                  className="w-[60rem] p-0 bg-card border-border" 
+                                  className="w-[68rem] p-0 bg-card border-border" 
                                   style={{ borderRadius: 'var(--radius)' }}
                                   align="start"
                                 >
@@ -6310,17 +6276,17 @@ export function IncidentResources() {
                                         </div>
                                       )}
                                       {[
-                                        { id: 'res-assign-1', name: 'MH-60T Jayhawk Helicopter', kind: 'Aircraft', type: 'Helicopter', quantity: 1, availability: 'Available', availabilityUntil: '02/15/2026 2000', location: 'Air Station Elizabeth City' },
-                                        { id: 'res-assign-2', name: 'HC-144A Ocean Sentry', kind: 'Aircraft', type: 'Fixed Wing', quantity: 2, availability: 'Available', availabilityUntil: '02/08/2026 1400', location: 'Air Station Miami' },
-                                        { id: 'res-assign-3', name: 'USCGC MUNRO (WMSL-755)', kind: 'Vessel', type: 'Cutter', quantity: 1, availability: 'Scheduled for Use: Division Alpha', availabilityUntil: '01/30/2026 0900', location: 'Alameda, CA' },
-                                        { id: 'res-assign-4', name: '45-Foot Response Boat', kind: 'Vessel', type: 'Small Boat', quantity: 3, availability: 'Available', availabilityUntil: '02/12/2026 1200', location: 'Station Chatham' },
-                                        { id: 'res-assign-5', name: 'Pollution Response Team', kind: 'Personnel', type: 'Strike Team', quantity: 8, availability: 'Available', availabilityUntil: '02/05/2026 1800', location: 'Sector Boston' },
-                                        { id: 'res-assign-6', name: 'Incident Management Team', kind: 'Personnel', type: 'IMT', quantity: 12, availability: 'Available', availabilityUntil: '02/10/2026 0800', location: 'District Headquarters' }
+                                        { id: 'res-assign-1', name: 'MH-60T Jayhawk Helicopter', kind: 'Aircraft', type: 'Helicopter', quantity: 1, availability: 'Available', availabilityUntil: '02/15/2026 2000', location: 'Air Station Elizabeth City', resourceRequest: { currentStep: 'Section Chief' } },
+                                        { id: 'res-assign-2', name: 'HC-144A Ocean Sentry', kind: 'Aircraft', type: 'Fixed Wing', quantity: 2, availability: 'Available', availabilityUntil: '02/08/2026 1400', location: 'Air Station Miami', resourceRequest: { currentStep: 'Logistics' } },
+                                        { id: 'res-assign-3', name: 'USCGC MUNRO (WMSL-755)', kind: 'Vessel', type: 'Cutter', quantity: 1, availability: 'Scheduled for Use: Division Alpha', availabilityUntil: '01/30/2026 0900', location: 'Alameda, CA', resourceRequest: null },
+                                        { id: 'res-assign-4', name: '45-Foot Response Boat', kind: 'Vessel', type: 'Small Boat', quantity: 3, availability: 'Available', availabilityUntil: '02/12/2026 1200', location: 'Station Chatham', resourceRequest: null },
+                                        { id: 'res-assign-5', name: 'Pollution Response Team', kind: 'Personnel', type: 'Strike Team', quantity: 8, availability: 'Available', availabilityUntil: '02/05/2026 1800', location: 'Sector Boston', resourceRequest: { currentStep: 'RESL Review' } },
+                                        { id: 'res-assign-6', name: 'Incident Management Team', kind: 'Personnel', type: 'IMT', quantity: 12, availability: 'Available', availabilityUntil: '02/10/2026 0800', location: 'District Headquarters', resourceRequest: null }
                                       ].map((availableResource) => (
                                         <div
                                           key={availableResource.id}
-                                          className="flex items-center space-x-2 p-2 hover:bg-muted/10 cursor-pointer"
-                                          style={{ borderRadius: 'var(--radius)' }}
+                                          className="flex items-center p-2 hover:bg-muted/10 cursor-pointer"
+                                          style={{ borderRadius: 'var(--radius)', gap: '12px' }}
                                         >
                                           <Checkbox
                                             id={`assign-${availableResource.id}`}
@@ -6329,36 +6295,38 @@ export function IncidentResources() {
                                           />
                                           <label
                                             htmlFor={`assign-${availableResource.id}`}
-                                            className="flex-1 cursor-pointer flex items-center gap-2"
+                                            className="flex-1 cursor-pointer flex items-center"
+                                            style={{ gap: '12px' }}
                                           >
                                             <div 
-                                              className="text-foreground flex-1" 
-                                              style={{ fontSize: 'var(--text-sm)' }}
+                                              className="text-foreground"
+                                              style={{ fontSize: 'var(--text-sm)', flex: '1 1 0%', minWidth: 0 }}
                                             >
                                               {availableResource.name}
                                             </div>
                                             <div 
-                                              className="text-foreground w-24" 
-                                              style={{ fontSize: 'var(--text-sm)' }}
+                                              className="text-foreground"
+                                              style={{ fontSize: 'var(--text-sm)', width: '80px', flexShrink: 0 }}
                                             >
                                               {availableResource.kind}
                                             </div>
                                             <div 
-                                              className="text-foreground w-28" 
-                                              style={{ fontSize: 'var(--text-sm)' }}
+                                              className="text-foreground"
+                                              style={{ fontSize: 'var(--text-sm)', width: '96px', flexShrink: 0 }}
                                             >
                                               {availableResource.type}
                                             </div>
                                             <div 
-                                              className="text-foreground w-16" 
-                                              style={{ fontSize: 'var(--text-sm)' }}
+                                              className="text-foreground"
+                                              style={{ fontSize: 'var(--text-sm)', width: '48px', flexShrink: 0 }}
                                             >
                                               Qty: {availableResource.quantity}
                                             </div>
                                             <div 
-                                              className="w-52" 
                                               style={{ 
                                                 fontSize: 'var(--text-sm)',
+                                                width: '192px',
+                                                flexShrink: 0,
                                                 color: availableResource.availability === 'Available' ? '#22c55e' : 
                                                        availableResource.availability.startsWith('Scheduled for Use:') ? '#f59e0b' : 
                                                        availableResource.availability === 'Unavailable' ? '#ef4444' : 'var(--foreground)'
@@ -6366,9 +6334,16 @@ export function IncidentResources() {
                                             >
                                               {availableResource.availability}
                                             </div>
+                                            <div
+                                              style={{ fontSize: 'var(--text-sm)', width: '160px', flexShrink: 0, color: availableResource.resourceRequest ? '#60a5fa' : 'white' }}
+                                            >
+                                              {availableResource.resourceRequest
+                                                ? `Request: ${availableResource.resourceRequest.currentStep}`
+                                                : 'No Request'}
+                                            </div>
                                             <div 
-                                              className="text-foreground w-48" 
-                                              style={{ fontSize: 'var(--text-sm)' }}
+                                              className="text-foreground"
+                                              style={{ fontSize: 'var(--text-sm)', width: '160px', flexShrink: 0 }}
                                             >
                                               {availableResource.location}
                                             </div>
@@ -7649,6 +7624,7 @@ export function IncidentResources() {
                       ? { ...r, status: 'Complete' }
                       : r
                   ));
+                  setReviewedResourceIds(prev => new Set(prev).add(approveCompleteResourceId));
                 }
                 setApproveCompleteConfirmOpen(false);
               }}
@@ -7689,6 +7665,7 @@ export function IncidentResources() {
                       ? { ...r, status: 'Incomplete' }
                       : r
                   ));
+                  setReviewedResourceIds(prev => new Set(prev).add(reportIncompleteResourceId));
                 }
                 setReportIncompleteConfirmOpen(false);
               }}
